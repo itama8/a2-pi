@@ -14,6 +14,7 @@ Or from a local checkout:
 
 ```bash
 git clone https://github.com/a2ajinkya/a2-pi.git ~/a2-pi
+npm --prefix ~/a2-pi install --omit=dev
 pi install ~/a2-pi
 ```
 
@@ -49,9 +50,10 @@ Some resources require external CLIs, environment variables, or machine-specific
 
 ## Development
 
-This checkout can be installed directly as a local Pi package:
+Install dependencies once, then register the checkout as a local Pi package:
 
 ```bash
+npm --prefix ~/a2-pi install --omit=dev
 pi install ~/a2-pi
 ```
 
