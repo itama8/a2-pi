@@ -1,0 +1,303 @@
+#!/usr/bin/env python3
+"""
+pi-session-tool — Search Pi agent session history.
+
+Usage:
+  pi-session-tool index              Build/rebuild the search index
+  pi-session-tool recent [N]         Show N most recent sessions
+  pi-session-tool search <query>     Full-text search (JSON output)
+  pi-session-tool context <query>    Format results as agent-ready context
+
+Index is stored at ~/.pi/agent/sessions/.index.db (SQLite FTS5).
+Only user messages and assistant text blocks are indexed.
+Thinking blocks and tool results are skipped.
+"""
+
+import json
+import os
+import sqlite3
+import sys
+from pathlib import Path
+
+SESSIONS_DIR = Path.home() / ".pi" / "agent" / "sessions"
+DB_PATH = SESSIONS_DIR / ".index.db"
+DEFAULT_LIMIT = 5
+
+
+# ── Index ──────────────────────────────────────────────────────────────────
+
+def build_index():
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(DB_PATH))
+    conn.execute("PRAGMA journal_mode=WAL")
+
+    conn.executescript("""
+        CREATE TABLE IF NOT EXISTS sessions (
+            id TEXT PRIMARY KEY,
+            cwd TEXT,
+            started_at TEXT,
+            first_message TEXT
+        );
+        CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
+            session_id, role, content, timestamp,
+            tokenize='porter unicode61'
+        );
+    """)
+
+    already_indexed = {r[0] for r in conn.execute("SELECT id FROM sessions")}
+
+    new_session_count = 0
+    new_message_count = 0
+
+    for jsonl_file in sorted(SESSIONS_DIR.rglob("*.jsonl")):
+        session_id = f"{jsonl_file.parent.name}/{jsonl_file.stem}"
+        if session_id in already_indexed:
+            continue
+
+        try:
+            with open(jsonl_file) as fh:
+                lines = fh.readlines()
+        except Exception:
+            continue
+
+        if not lines:
+            continue
+
+        # Parse session header
+        try:
+            header = json.loads(lines[0])
+        except json.JSONDecodeError:
+            continue
+
+        if header.get("type") != "session":
+            continue
+
+        cwd = header.get("cwd", "")
+        started_at = header.get("timestamp", "")
+        session_uid = header.get("id", session_id)
+        first_msg = None
+
+        user_texts = []
+        assistant_texts = []
+
+        for line in lines[1:]:
+            try:
+                obj = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+
+            if obj.get("type") != "message":
+                continue
+
+            msg = obj.get("message", {})
+            role = msg.get("role", "")
+            content = msg.get("content", [])
+            ts = obj.get("timestamp", "")
+
+            if not isinstance(content, list):
+                continue
+
+            texts = [c["text"] for c in content if c.get("type") == "text"]
+
+            if not texts:
+                continue
+
+            combined = " ".join(texts)
+
+            if role == "user":
+                user_texts.append((ts, combined))
+                if first_msg is None:
+                    first_msg = combined[:200]
+            elif role == "assistant":
+                assistant_texts.append((ts, combined))
+
+        if not user_texts and not assistant_texts:
+            continue
+
+        # Insert session
+        conn.execute(
+            "INSERT OR REPLACE INTO sessions(id, cwd, started_at, first_message) VALUES(?,?,?,?)",
+            (session_uid, cwd, started_at, (first_msg or "")[:200]),
+        )
+
+        # Insert messages into FTS
+        for ts, text in user_texts:
+            conn.execute(
+                "INSERT INTO messages_fts(session_id, role, content, timestamp) VALUES(?,?,?,?)",
+                (session_uid, "user", text, ts),
+            )
+            new_message_count += 1
+
+        for ts, text in assistant_texts:
+            conn.execute(
+                "INSERT INTO messages_fts(session_id, role, content, timestamp) VALUES(?,?,?,?)",
+                (session_uid, "assistant", text, ts),
+            )
+            new_message_count += 1
+
+        new_session_count += 1
+
+    conn.commit()
+    conn.close()
+
+    print(f"Indexed {new_session_count} new sessions, {new_message_count} messages")
+    if new_session_count == 0:
+        print("(index already up to date)")
+
+
+# ── Recent ─────────────────────────────────────────────────────────────────
+
+def show_recent(limit: int = 10):
+    if not DB_PATH.exists():
+        print("Index not built yet. Run: pi-session-tool index")
+        sys.exit(1)
+
+    conn = sqlite3.connect(str(DB_PATH))
+    rows = conn.execute(
+        "SELECT id, cwd, started_at, first_message FROM sessions ORDER BY started_at DESC LIMIT ?",
+        (limit,),
+    ).fetchall()
+    conn.close()
+
+    if not rows:
+        print("No indexed sessions found.")
+        return
+
+    for sid, cwd, ts, first in rows:
+        ts_short = ts[:19].replace("T", " ") if ts else "?"
+        print(f"[{ts_short}] {cwd}")
+        print(f"  {first[:120]}")
+        print()
+
+
+# ── Search ──────────────────────────────────────────────────────────────────
+
+def search(query: str, limit: int = DEFAULT_LIMIT):
+    if not DB_PATH.exists():
+        print(json.dumps({"error": "index not built"}))
+        sys.exit(1)
+
+    conn = sqlite3.connect(str(DB_PATH))
+
+    # FTS5 search with snippet
+    rows = conn.execute(
+        """
+        SELECT m.session_id, m.role, snippet(messages_fts, 2, '<mark>', '</mark>', '...', 64) AS snip,
+               m.timestamp, s.cwd, s.started_at, s.first_message,
+               bm25(messages_fts, 0.0, 1.0) AS rank
+        FROM messages_fts m
+        JOIN sessions s ON s.id = m.session_id
+        WHERE messages_fts MATCH ?
+        ORDER BY rank
+        LIMIT ?
+        """,
+        (query, limit),
+    ).fetchall()
+    conn.close()
+
+    results = []
+    for sid, role, snip, ts, cwd, started_at, first_msg, rank in rows:
+        results.append({
+            "session_id": sid,
+            "cwd": cwd,
+            "started_at": started_at,
+            "first_message": (first_msg or "")[:200],
+            "match": {
+                "role": role,
+                "snippet": snip,
+                "timestamp": ts,
+                "rank": round(rank, 4) if rank else None,
+            },
+        })
+
+    print(json.dumps({"results": results}, indent=2))
+
+
+# ── Context (agent-ready) ──────────────────────────────────────────────────
+
+def search_context(query: str, limit: int = DEFAULT_LIMIT):
+    if not DB_PATH.exists():
+        print("(No session index built. Run: pi-session-tool index)")
+        return
+
+    conn = sqlite3.connect(str(DB_PATH))
+    rows = conn.execute(
+        """
+        SELECT DISTINCT m.session_id, s.cwd, s.started_at, s.first_message
+        FROM messages_fts m
+        JOIN sessions s ON s.id = m.session_id
+        WHERE messages_fts MATCH ?
+        ORDER BY bm25(messages_fts, 0.0, 1.0)
+        LIMIT ?
+        """,
+        (query, limit),
+    ).fetchall()
+
+    if not rows:
+        print("(No past conversations found matching this query)")
+        return
+
+    # For each matching session, get the most relevant snippets
+    for sid, cwd, started_at, first_msg in rows:
+        ts_short = (started_at or "?")[:19].replace("T", " ")
+        print(f"## Session: {ts_short} · {cwd}")
+
+        # Get user messages matching this query in this session
+        snippets = conn.execute(
+            """
+            SELECT role, snippet(messages_fts, 2, '', '', '...', 80) AS snip
+            FROM messages_fts
+            WHERE messages_fts MATCH ? AND session_id = ?
+            ORDER BY rank
+            LIMIT 3
+            """,
+            (query, sid),
+        ).fetchall()
+
+        for role, snip in snippets:
+            label = "You" if role == "user" else "Assistant"
+            print(f"  {label}: {snip}")
+
+        print()
+
+    conn.close()
+
+
+# ── CLI Dispatch ────────────────────────────────────────────────────────────
+
+def main():
+    if len(sys.argv) < 2:
+        print(__doc__)
+        sys.exit(1)
+
+    cmd = sys.argv[1]
+
+    if cmd == "index":
+        build_index()
+
+    elif cmd == "recent":
+        n = int(sys.argv[2]) if len(sys.argv) > 2 else 10
+        show_recent(n)
+
+    elif cmd == "search":
+        if len(sys.argv) < 3:
+            print("Usage: pi-session-tool search <query>")
+            sys.exit(1)
+        limit = int(sys.argv[3]) if len(sys.argv) > 3 else DEFAULT_LIMIT
+        search(sys.argv[2], limit)
+
+    elif cmd == "context":
+        if len(sys.argv) < 3:
+            print("Usage: pi-session-tool context <query>")
+            sys.exit(1)
+        limit = int(sys.argv[3]) if len(sys.argv) > 3 else DEFAULT_LIMIT
+        search_context(sys.argv[2], limit)
+
+    else:
+        print(f"Unknown command: {cmd}")
+        print(__doc__)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

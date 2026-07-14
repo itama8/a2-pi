@@ -1,0 +1,30 @@
+{
+  "name": "web-with-tvly",
+  "version": "0.1.0",
+  "description": "Beautiful Tavily CLI-powered web search, extraction, crawl, map, and research extension for Pi with live progress tool cards.",
+  "type": "module",
+  "keywords": [
+    "pi-package",
+    "pi",
+    "pi-coding-agent",
+    "extension",
+    "tavily",
+    "tvly",
+    "web-search",
+    "research"
+  ],
+  "license": "MIT",
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*",
+    "typebox": "*"
+  },
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "skills": [
+      "./skills"
+    ]
+  }
+}
