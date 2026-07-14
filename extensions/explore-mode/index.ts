@@ -5,7 +5,7 @@
  * Toggle with /explore command.
  */
 
-import type { ExtensionAPI, ExtensionContext } from "@mariozechner/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { isSafeCommand } from "./utils.js";
 
 const EXPLORE_TOOLS = ["read", "bash", "grep", "find", "ls", "questionnaire"];
