@@ -1,0 +1,5 @@
+node_modules/
+.DS_Store
+extensions/yeeet-suite/registry.json
+extensions/yeeet-suite/my-yeeeted-prompts.md
+extensions/yeeet-suite/*.tmp
