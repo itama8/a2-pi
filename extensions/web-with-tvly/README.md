@@ -20,20 +20,27 @@ It brings the functionality of the Tavily skills — search, extract/fetch, map,
 
 ## Prerequisites
 
-Install and authenticate the Tavily CLI:
+1. Sign in at [app.tavily.com](https://app.tavily.com) and copy an API key from the dashboard.
+2. Install the external Tavily CLI:
+
+   ```bash
+   curl -fsSL https://cli.tavily.com/install.sh | bash
+   ```
+
+3. Authenticate and verify the installation:
+
+   ```bash
+   tvly login --api-key tvly-YOUR_API_KEY
+   tvly --status
+   ```
+
+Alternatively, provide the key through your shell environment:
 
 ```bash
-curl -fsSL https://cli.tavily.com/install.sh | bash
- tvly login
+export TAVILY_API_KEY=tvly-YOUR_API_KEY
 ```
 
-Or set `TAVILY_API_KEY` in your environment.
-
-Check:
-
-```bash
-tvly --status
-```
+Do not commit your API key. The [official Tavily CLI documentation](https://docs.tavily.com/documentation/tavily-cli) also documents `uv`/`pip` installation and browser-based login.
 
 ## Install in Pi
 

@@ -3,8 +3,7 @@ import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "n
 import path from "node:path";
 import os from "node:os";
 
-const PROJECT_ROOT = process.env.OMAKASE_PROJECT_ROOT || path.join(os.homedir(), "Projects", "omakase-v2");
-const OUTPUT_DIR = path.join(PROJECT_ROOT, "reflections", "candidates");
+const OUTPUT_DIR = path.join(os.homedir(), ".pi", "saved-sessions");
 
 function encodeCwdForSessionDir(cwd) {
   return `--${cwd.replace(/\//g, "-").replace(/^-+/, "")}--`;
@@ -99,7 +98,7 @@ function writeCandidate(stats) {
   const candidate = {
     user_reflections: "",
     metadata: {
-      projectRoot: PROJECT_ROOT,
+      cwd: process.cwd(),
       sessionFile: stats.sessionFile,
       sessionId: stats.sessionId,
       messageUser: stats.messageUser,

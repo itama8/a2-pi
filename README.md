@@ -4,21 +4,53 @@ A shareable [Pi](https://pi.dev) package containing A2's global extensions and a
 
 ## Install
 
-From GitHub after this repository is published:
+From GitHub:
 
 ```bash
-pi install git:github.com/a2ajinkya/a2-pi
+pi install git:github.com/itama8/a2-pi
 ```
 
 Or from a local checkout:
 
 ```bash
-git clone https://github.com/a2ajinkya/a2-pi.git ~/a2-pi
+git clone https://github.com/itama8/a2-pi.git ~/a2-pi
 npm --prefix ~/a2-pi install --omit=dev
 pi install ~/a2-pi
 ```
 
 Restart Pi or run `/reload` after changing resources.
+
+## Optional resource setup
+
+### Tavily web tools
+
+The `web-with-tvly` extension requires the external Tavily CLI and a Tavily account:
+
+1. Sign in at [app.tavily.com](https://app.tavily.com) and copy an API key from the dashboard.
+2. Install the CLI:
+
+   ```bash
+   curl -fsSL https://cli.tavily.com/install.sh | bash
+   ```
+
+3. Authenticate and verify the installation:
+
+   ```bash
+   tvly login --api-key tvly-YOUR_API_KEY
+   tvly --status
+   ```
+
+Instead of storing the key through `tvly login`, you can export it in your shell:
+
+```bash
+export TAVILY_API_KEY=tvly-YOUR_API_KEY
+```
+
+Do not commit your API key. See the [official Tavily CLI documentation](https://docs.tavily.com/documentation/tavily-cli) for alternative installation and authentication methods.
+
+### Saved reflection sessions
+
+The `flag-reflection-candidate` skill writes reflection candidates to `~/.pi/saved-sessions/`. The directory is created automatically the first time the skill saves a session.
 
 ## Extensions
 
@@ -46,7 +78,7 @@ Restart Pi or run `/reload` after changing resources.
 - `web` (bundled with `web-with-tvly`)
 - `writing-great-skills`
 
-Some resources require external CLIs, environment variables, or machine-specific setup; read each `SKILL.md` or extension README before use. In particular, `web-with-tvly` requires `tvly`, and `flag-reflection-candidate` targets `~/Projects/omakase-v2` unless `OMAKASE_PROJECT_ROOT` is set.
+Some resources require external CLIs, environment variables, or machine-specific setup; read each `SKILL.md` or extension README before use.
 
 ## Development
 
