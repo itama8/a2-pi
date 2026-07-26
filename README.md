@@ -59,7 +59,6 @@ The `flag-reflection-candidate` skill writes reflection candidates to `~/.pi/sav
 - `omarchy-system-theme` — use Pi's dark theme
 - `plan-mode` — planning workflow (`/plan`, `/todos`, `--plan`)
 - `prompt-editor` — switch editor/model modes (`/mode`)
-- `pi-rewind-hook` — automatic git checkpoints and rewind support
 - `skill-interpolation` — expand shell interpolation in skills
 - `web-with-tvly` — Tavily-backed `web` tool with live progress UI
 - `yeeet-suite` — save and recover useful prompts

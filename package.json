@@ -12,20 +12,13 @@
   "pi": {
     "extensions": [
       "./extensions/*.ts",
-      "./extensions/*/index.ts",
-      "./node_modules/pi-rewind-hook/index.ts"
+      "./extensions/*/index.ts"
     ],
     "skills": [
       "./skills",
       "./extensions/web-with-tvly/skills"
     ]
   },
-  "dependencies": {
-    "pi-rewind-hook": "1.8.4"
-  },
-  "bundledDependencies": [
-    "pi-rewind-hook"
-  ],
   "peerDependencies": {
     "@earendil-works/pi-agent-core": "*",
     "@earendil-works/pi-ai": "*",
