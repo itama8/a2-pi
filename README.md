@@ -48,6 +48,27 @@ export TAVILY_API_KEY=tvly-YOUR_API_KEY
 
 Do not commit your API key. See the [official Tavily CLI documentation](https://docs.tavily.com/documentation/tavily-cli) for alternative installation and authentication methods.
 
+### Subscription usage footer
+
+The `usage-footer` extension shows Codex subscription usage in the Pi footer. It reads the existing `openai-codex` login from `~/.pi/agent/auth.json`.
+
+The extension shows OpenCode Go usage only when an active model uses the `opencode-go` provider. OpenCode Go has no public usage API. The extension reads the authenticated dashboard.
+
+Set these environment variables to enable OpenCode Go usage:
+
+```bash
+export OPENCODE_GO_WORKSPACE_ID='…'
+export OPENCODE_GO_AUTH_COOKIE='…'
+```
+
+Or create `~/.config/pi-usage-footer/opencode-go.json` with permissions `600`:
+
+```json
+{ "workspaceId": "…", "authCookie": "…" }
+```
+
+The extension sends the cookie only to `opencode.ai`. Do not commit it. Use `/usage-refresh` to refresh the footer. Use `/usage-help` to show this setup in Pi.
+
 ### Saved reflection sessions
 
 The `flag-reflection-candidate` skill writes reflection candidates to `~/.pi/saved-sessions/`. The directory is created automatically the first time the skill saves a session.
@@ -59,6 +80,7 @@ The `flag-reflection-candidate` skill writes reflection candidates to `~/.pi/sav
 - `omarchy-system-theme` — use Pi's dark theme
 - `plan-mode` — planning workflow (`/plan`, `/todos`, `--plan`)
 - `prompt-editor` — switch editor/model modes (`/mode`)
+- `usage-footer` — show Codex and active OpenCode Go subscription usage in the footer
 - `skill-interpolation` — expand shell interpolation in skills
 - `web-with-tvly` — Tavily-backed `web` tool with live progress UI
 - `yeeet-suite` — save and recover useful prompts
